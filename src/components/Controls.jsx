@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Twitter, Upload } from 'lucide-react';
+import { Download, Upload, Copy } from 'lucide-react';
 import Tesseract from 'tesseract.js';
 import './Controls.css';
 
@@ -9,101 +9,101 @@ const Controls = ({
     duckType, setDuckType,
     username, setUsername,
     fontStyle, setFontStyle,
-    onDownload
+    onDownload,
+    onCopy
 }) => {
     const [processing, setProcessing] = useState(false);
 
-    const handleTweet = () => {
-        const text = `I just earned ${amount} Quacks today! 🦆✨ #Wallchain #Quacks`;
-        const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-        window.open(url, '_blank');
-    };
+    const processFile = async (file) => {
+        if (!file) return;
+        setProcessing(true);
+        try {
+            const { data: { text } } = await Tesseract.recognize(
+                file,
+                'eng',
+                { logger: m => console.log(m) }
+            );
 
-    const handleImageUpload = async (event) => {
-        const file = event.target.files[0];
-        if (file) {
-            setProcessing(true);
-            try {
-                const { data: { text } } = await Tesseract.recognize(
-                    file,
-                    'eng',
-                    { logger: m => console.log(m) }
-                );
+            console.log("Recognized Text:", text);
 
-                console.log("Recognized Text:", text);
+            const numberPattern = /(\d+\.\d{2})/;
+            const amountMatch = text.match(numberPattern);
 
-                // Simple regex to find a decimal number (e.g., 5.55 or 10.00)
-                const numberPattern = /(\d+\.\d{2})/;
-                const amountMatch = text.match(numberPattern);
+            const datePattern = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{4})?)|(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+\d{4})?)|(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})/i;
+            const dateMatch = text.match(datePattern);
 
-                // Date patterns:
-                // 1. Month DD, YYYY (e.g., October 12, 2024 or Oct 12 2024)
-                // 2. Month DD (without year)
-                // 3. DD Month (e.g. 12 Oct)
-                // 4. MM/DD/YYYY or DD/MM/YYYY or YYYY-MM-DD
-                const datePattern = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{4})?)|(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+\d{4})?)|(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})/i;
-                const dateMatch = text.match(datePattern);
+            let scanResult = "";
 
-                let scanResult = "";
-
-                if (amountMatch) {
-                    setAmount(amountMatch[0]);
-                    scanResult += `Found amount: ${amountMatch[0]}`;
-                } else {
-                    scanResult += "No amount found.";
-                }
-
-                if (dateMatch) {
-                    const foundDate = dateMatch[0];
-                    try {
-                        // Attempt to parse
-                        const parsedDate = new Date(foundDate);
-
-                        // If invalid or it's just a number that got confused (unlikely with this regex), fallback
-                        if (!isNaN(parsedDate) && parsedDate.getFullYear() > 2000) {
-                            // If year is missing in input (e.g. "Oct 12"), Date() usually adds current year.
-                            // We format it nicely.
-                            const formatted = parsedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-                            setDate(formatted);
-                            scanResult += `\nFound date: ${formatted}`;
-                        } else if (!isNaN(parsedDate)) {
-                            // Handle cases where year comes out just as current year
-                            const formatted = parsedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-                            setDate(formatted);
-                            scanResult += `\nFound date: ${formatted}`;
-                        } else {
-                            // If parsing failed but regex matched, just use the raw string
-                            // Clean it up a bit (remove newlines etc)
-                            const cleanDate = foundDate.replace(/\n/g, ' ').trim();
-                            setDate(cleanDate);
-                            scanResult += `\nFound date: ${cleanDate}`;
-                        }
-                    } catch (e) {
-                        setDate(foundDate);
-                        scanResult += `\nFound date: ${foundDate}`;
-                    }
-                }
-
-                alert(`Scanned!\n${scanResult}`);
-            } catch (error) {
-                console.error("OCR Error:", error);
-                alert("Failed to scan image. Please try again.");
-            } finally {
-                setProcessing(false);
+            if (amountMatch) {
+                setAmount(amountMatch[0]);
+                scanResult += `Found amount: ${amountMatch[0]}`;
+            } else {
+                scanResult += "No amount found.";
             }
+
+            if (dateMatch) {
+                const foundDate = dateMatch[0];
+                try {
+                    const parsedDate = new Date(foundDate);
+                    if (!isNaN(parsedDate) && parsedDate.getFullYear() > 2000) {
+                        const formatted = parsedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+                        setDate(formatted);
+                        scanResult += `\nFound date: ${formatted}`;
+                    } else if (!isNaN(parsedDate)) {
+                        const formatted = parsedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+                        setDate(formatted);
+                        scanResult += `\nFound date: ${formatted}`;
+                    } else {
+                        const cleanDate = foundDate.replace(/\n/g, ' ').trim();
+                        setDate(cleanDate);
+                        scanResult += `\nFound date: ${cleanDate}`;
+                    }
+                } catch (e) {
+                    setDate(foundDate);
+                    scanResult += `\nFound date: ${foundDate}`;
+                }
+            }
+
+            alert(`Scanned!\n${scanResult}`);
+        } catch (error) {
+            console.error("OCR Error:", error);
+            alert("Failed to scan image. Please try again.");
+        } finally {
+            setProcessing(false);
         }
     };
+
+    const handleImageUpload = (event) => {
+        processFile(event.target.files[0]);
+    };
+
+    React.useEffect(() => {
+        const handlePaste = (e) => {
+            const items = e.clipboardData?.items;
+            if (items) {
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.startsWith('image')) {
+                        processFile(items[i].getAsFile());
+                        e.preventDefault();
+                        break;
+                    }
+                }
+            }
+        };
+        window.addEventListener('paste', handlePaste);
+        return () => window.removeEventListener('paste', handlePaste);
+    }, [setAmount, setDate]);
 
     return (
         <div className="controls-container">
             <div className="input-group upload-section">
                 <label className="input-label" style={{ color: '#FFD700' }}>
-                    {processing ? 'Scanning Image...' : 'Upload Wallchain Screenshot'}
+                    {processing ? 'Scanning Image...' : 'Upload or Paste Screenshot'}
                 </label>
                 <div className="upload-btn-wrapper">
                     <button className="action-btn secondary-btn" style={{ width: '100%', border: '1px dashed #555' }}>
                         <Upload size={18} />
-                        <span>{processing ? 'Processing...' : 'Select Image'}</span>
+                        <span>{processing ? 'Processing...' : 'Select / Paste Image'}</span>
                     </button>
                     <input
                         type="file"
@@ -172,12 +172,11 @@ const Controls = ({
                     <Download size={18} />
                     <span>Save PNG</span>
                 </button>
+                <button className="action-btn" onClick={onCopy} style={{ flex: 1 }}>
+                    <Copy size={18} />
+                    <span>Copy</span>
+                </button>
             </div>
-
-            <button className="action-btn share-x-btn" onClick={handleTweet}>
-                <Twitter size={20} />
-                <span>Draft Tweet</span>
-            </button>
         </div>
     );
 };
